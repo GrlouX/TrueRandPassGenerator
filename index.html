@@ -1,86 +1,803 @@
-
 <!DOCTYPE html>
-<html lang="pt-br">
-    
-    <head>
-      <meta charset="UTF-8">
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TrueRandPassGenerator — Gerador de Senhas Aleatórias</title>
+  <meta name="description" content="Gere senhas verdadeiramente aleatórias com ruído atmosférico do Random.org (e fallback criptográfico Web Crypto API), medidor de entropia e cópia em um clique." />
+  <meta name="author" content="Graciliano Louredo" />
 
-      <!-- Funcionamento responsivo -->
-      <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+          },
+          colors: {
+            storm: {
+              950: '#070B14',
+              900: '#0C1222',
+              800: '#131C33',
+              700: '#1E293B',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap');
 
-      <title>Gerador de senhas aleatórias</title>
+    body {
+      font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+      background-color: #070B14;
+      background-image:
+        radial-gradient(circle at 18% 12%, rgba(56, 189, 248, 0.16), transparent 42%),
+        radial-gradient(circle at 85% 18%, rgba(250, 204, 21, 0.11), transparent 38%),
+        radial-gradient(circle at 50% 90%, rgba(99, 102, 241, 0.12), transparent 48%);
+      min-height: 100vh;
+    }
 
-      <!-- Bootstrap - link cdn -->
-      <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css" integrity="sha384-ggOyR0iXCbMQv3Xipma34MD+dH/1fQ784/j6cY/iJTQUOhcWr7x9JvoRxT2MZw1T" crossorigin="anonymous">
-  
-      <link href="css/styles.css" rel="stylesheet">
-      <link href="css/styles-mobile.css" rel="stylesheet">
+    @keyframes lightningFlash {
+      0%   { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); border-color: rgba(56, 189, 248, 0.3); }
+      20%  { box-shadow: 0 0 36px 4px rgba(250, 204, 21, 0.45); border-color: rgba(250, 204, 21, 0.9); }
+      45%  { box-shadow: 0 0 18px 2px rgba(56, 189, 248, 0.35); border-color: rgba(56, 189, 248, 0.7); }
+      100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); border-color: rgba(51, 65, 85, 0.8); }
+    }
 
-      <!-- Favicon -->
-      <link rel="shortcut icon" href="disp/favicon.ico" />
-        
-    </head>
+    .flash-bolt {
+      animation: lightningFlash 0.55s ease-out;
+    }
 
-    <body>
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 8px;
+      border-radius: 999px;
+      background: #1E293B;
+      outline: none;
+    }
 
-      <h2>Gere sua senha aleatória como um raio</h2>
-      <br>
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #38BDF8, #FACC15);
+      border: 2px solid #070B14;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
+      transition: transform 0.15s ease;
+    }
 
-      <div class="container">
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
 
-        <form action="#" method="post">
-          <fieldset class="group">
-            <div class="bar">
-              <center>Comprimento</center>
-                <input id="comp" name="comp" type="range" value="12" min="4" max="20" oninput="this.nextElementSibling.value = this.value">
-                <output id="comp-disp">12</output>   
-            </div><br>
+    input[type="range"]::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #38BDF8, #FACC15);
+      border: 2px solid #070B14;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="text-slate-100 antialiased selection:bg-sky-500/30 selection:text-sky-200">
 
-            <div class="check-box">
-              <input type="checkbox" id="letras_min" name="opc_check">
-              <label for="letras_min">Contém letras minúsculas?</label>
-            </div>
+  <!-- Barra superior -->
+  <header class="border-b border-slate-800/80 bg-storm-950/75 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-400 to-amber-300 text-storm-950 flex items-center justify-center shrink-0 shadow-md shadow-sky-500/20">
+          <i data-lucide="zap" class="w-4 h-4 fill-current"></i>
+        </div>
+        <span class="font-bold tracking-tight text-sm sm:text-base text-white truncate">TrueRandPassGenerator</span>
+      </div>
 
-            <div class="check-box">
-              <input type="checkbox" id="letras_mai" name="opc_check">
-              <label for="letras_mai">Contém letras maiúsculas?</label>
-            </div>
+      <div class="flex items-center gap-2">
+        <button id="soundToggle" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700/80 bg-storm-900 hover:border-sky-500/60 text-xs font-semibold text-slate-300 transition-colors" aria-label="Alternar efeito sonoro">
+          <i id="soundIcon" data-lucide="volume-x" class="w-3.5 h-3.5 text-slate-400"></i>
+          <span id="soundLabel" class="hidden sm:inline">Som: Off</span>
+        </button>
+        <a href="https://github.com/GrlouX/TrueRandPassGenerator" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700/80 bg-storm-900 hover:border-sky-500/60 text-xs font-semibold text-slate-300 transition-colors">
+          <i data-lucide="github" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">GitHub</span>
+        </a>
+      </div>
+    </div>
+  </header>
 
-            <div class="check-box">
-              <input type="checkbox" id="carac_especiais" name="opc_check">
-              <label for="carac_especiais">Contém caracteres especiais?</label>
-            </div>
-          </fieldset>
+  <main class="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
 
-          <div class="btn-group">
-            <button id="gerar" type="button" class="btn btn-secondary">Gerar Senha</button>
+    <!-- Cabeçalho -->
+    <section class="text-center max-w-2xl mx-auto space-y-2.5">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-400/25 text-sky-300 text-xs font-semibold">
+        <i data-lucide="cloud-lightning" class="w-3.5 h-3.5 text-amber-300"></i>
+        <span>Ruído Atmosférico (Random.org) + Fallback Criptográfico</span>
+      </div>
+      <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight">
+        Gere sua senha aleatória <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-amber-300">como um raio</span>
+      </h1>
+      <p class="text-xs sm:text-sm text-slate-400">
+        Senhas de alta entropia, sem seeds previsíveis — com buffer de rede para geração instantânea e cópia segura em um clique.
+      </p>
+    </section>
+
+    <!-- Card principal de exibição da senha -->
+    <section id="passwordCard" class="rounded-2xl bg-storm-900/95 border border-slate-700/80 p-5 sm:p-6 shadow-2xl shadow-black/40 space-y-4">
+      <!-- Status da fonte de entropia -->
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div id="entropySourceBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 font-medium border border-slate-700">
+          <i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin text-sky-400"></i>
+          <span>Conectando ao Random.org...</span>
+        </div>
+        <button id="refillPoolBtn" type="button" class="inline-flex items-center gap-1 text-slate-400 hover:text-sky-300 font-medium transition-colors" title="Recarregar pool de números verdadeiramente aleatórios do Random.org">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>Recarregar Random.org</span>
+        </button>
+      </div>
+
+      <!-- Visor da senha -->
+      <div class="relative rounded-xl bg-storm-950 border border-slate-800 p-4 sm:p-5 flex items-center justify-between gap-3">
+        <div id="passwordDisplay" class="font-mono text-lg sm:text-2xl font-bold tracking-wider break-all select-all cursor-pointer flex-1 min-h-[2rem] flex items-center" title="Clique para copiar">
+          <span class="text-slate-500 text-sm font-sans font-normal">Gerando sua primeira senha...</span>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="toggleVisibilityBtn" type="button" class="p-2.5 rounded-lg bg-storm-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors" aria-label="Mostrar ou ocultar senha" title="Mostrar ou ocultar senha">
+            <i id="eyeIcon" data-lucide="eye-off" class="w-4 h-4"></i>
+          </button>
+          <button id="copyBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-storm-950 font-bold text-xs sm:text-sm transition-colors shadow-sm">
+            <i id="copyIcon" data-lucide="copy" class="w-4 h-4"></i>
+            <span id="copyLabel">Copiar</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Medidor de força e entropia -->
+      <div class="space-y-2">
+        <div class="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
+          <div id="strengthBar" class="h-full rounded-full transition-all duration-300 bg-sky-400" style="width: 0%;"></div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2">
+            <span id="strengthText" class="font-bold text-slate-200">—</span>
+            <span class="text-slate-500">·</span>
+            <span id="entropyBits" class="text-slate-400 font-mono">0 bits</span>
           </div>
-
-        </form>
-                        
+          <div class="flex items-center gap-3 text-[11px] text-slate-400">
+            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-white"></span> Letras</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-400"></span> Números</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-300"></span> Símbolos</span>
+          </div>
+        </div>
       </div>
 
-      <div class="global-page-container small-6 columns no-padding small-centered inline">
+      <!-- Botão principal Gerar -->
+      <div class="pt-1 flex flex-col sm:flex-row gap-3">
+        <button id="generateBtn" type="button" class="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-gradient-to-r from-sky-500 via-cyan-400 to-amber-300 hover:brightness-110 active:scale-[0.99] text-storm-950 font-extrabold text-sm sm:text-base transition-all shadow-lg shadow-sky-500/20 disabled:opacity-60 disabled:cursor-wait">
+          <i id="boltIcon" data-lucide="zap" class="w-5 h-5 fill-current"></i>
+          <span id="generateLabel">Gerar Nova Senha</span>
+        </button>
+        <button id="batchBtn" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-storm-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold text-xs sm:text-sm transition-colors">
+          <i data-lucide="layers" class="w-4 h-4 text-sky-400"></i>
+          <span>Gerar 5 opções</span>
+        </button>
+      </div>
+    </section>
 
-        <div id="senha" class="pass">
-          <h3>A senha será gerada aqui</h3>
+    <!-- Painel de configurações -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div class="lg:col-span-7 rounded-2xl bg-storm-900/90 border border-slate-800 p-5 sm:p-6 space-y-5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-sky-400"></i>
+            Personalização
+          </h2>
+          <span class="text-xs text-slate-400">Atualiza em tempo real</span>
         </div>
 
-        <div id="page-mark">
-          <img src="disp/white_dice.png" alt="The randomness doesn't play dice" width="128" height="128"/>
+        <!-- Comprimento -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label for="lengthSlider" class="text-sm font-semibold text-slate-200">Comprimento</label>
+            <span id="lengthValue" class="px-2.5 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/30 text-sky-300 font-mono font-bold text-sm">16</span>
+          </div>
+          <input id="lengthSlider" type="range" min="4" max="64" value="16" class="w-full" />
+          <div class="flex flex-wrap gap-1.5 pt-0.5">
+            <button type="button" data-len="8" class="len-preset px-2.5 py-1 rounded-md text-xs font-semibold bg-storm-800 hover:bg-slate-700 text-slate-300 border border-slate-700/80 transition-colors">8</button>
+            <button type="button" data-len="12" class="len-preset px-2.5 py-1 rounded-md text-xs font-semibold bg-storm-800 hover:bg-slate-700 text-slate-300 border border-slate-700/80 transition-colors">12</button>
+            <button type="button" data-len="16" class="len-preset px-2.5 py-1 rounded-md text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/40 transition-colors">16 (Rec.)</button>
+            <button type="button" data-len="24" class="len-preset px-2.5 py-1 rounded-md text-xs font-semibold bg-storm-800 hover:bg-slate-700 text-slate-300 border border-slate-700/80 transition-colors">24</button>
+            <button type="button" data-len="32" class="len-preset px-2.5 py-1 rounded-md text-xs font-semibold bg-storm-800 hover:bg-slate-700 text-slate-300 border border-slate-700/80 transition-colors">32</button>
+          </div>
         </div>
 
-        <div id='loading-msg' style='display:none'>
-          <img src='disp/Lightning.gif' alt="Lightning generator"/>
-          <audio id="thunder" src="disp/thunder-sound-effect.mp3" hidden></audio>          
-        </div>  
+        <!-- Conjuntos de caracteres (alinhados em grade 2x2) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-storm-950/80 border border-slate-800 hover:border-slate-700 cursor-pointer transition-colors">
+            <div>
+              <div class="text-xs sm:text-sm font-semibold text-slate-200">Letras minúsculas</div>
+              <div class="text-[11px] font-mono text-slate-400">a – z</div>
+            </div>
+            <input id="optLower" type="checkbox" checked class="charset-opt w-4 h-4 accent-sky-400 rounded cursor-pointer" />
+          </label>
 
+          <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-storm-950/80 border border-slate-800 hover:border-slate-700 cursor-pointer transition-colors">
+            <div>
+              <div class="text-xs sm:text-sm font-semibold text-slate-200">Letras maiúsculas</div>
+              <div class="text-[11px] font-mono text-slate-400">A – Z</div>
+            </div>
+            <input id="optUpper" type="checkbox" checked class="charset-opt w-4 h-4 accent-sky-400 rounded cursor-pointer" />
+          </label>
+
+          <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-storm-950/80 border border-slate-800 hover:border-slate-700 cursor-pointer transition-colors">
+            <div>
+              <div class="text-xs sm:text-sm font-semibold text-slate-200">Números</div>
+              <div class="text-[11px] font-mono text-sky-400">0 – 9</div>
+            </div>
+            <input id="optDigits" type="checkbox" checked class="charset-opt w-4 h-4 accent-sky-400 rounded cursor-pointer" />
+          </label>
+
+          <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-storm-950/80 border border-slate-800 hover:border-slate-700 cursor-pointer transition-colors">
+            <div>
+              <div class="text-xs sm:text-sm font-semibold text-slate-200">Caracteres especiais</div>
+              <div class="text-[11px] font-mono text-amber-300">! @ # $ % &amp; * ...</div>
+            </div>
+            <input id="optSymbols" type="checkbox" checked class="charset-opt w-4 h-4 accent-sky-400 rounded cursor-pointer" />
+          </label>
+        </div>
+
+        <!-- Opções extras -->
+        <div class="pt-2 border-t border-slate-800 space-y-2.5">
+          <label class="flex items-center justify-between gap-3 cursor-pointer">
+            <span class="text-xs sm:text-sm text-slate-300">Garantir ao menos 1 caractere de cada tipo marcado</span>
+            <input id="optGuarantee" type="checkbox" checked class="w-4 h-4 accent-sky-400 rounded cursor-pointer" />
+          </label>
+          <label class="flex items-center justify-between gap-3 cursor-pointer">
+            <span class="text-xs sm:text-sm text-slate-300">Evitar caracteres ambíguos <span class="font-mono text-slate-400 text-xs">(0, O, 1, l, I, |)</span></span>
+            <input id="optNoAmbiguous" type="checkbox" class="w-4 h-4 accent-sky-400 rounded cursor-pointer" />
+          </label>
+        </div>
       </div>
 
-      <script src="js/jquery.js"></script>
-      <script src="js/scripts.js"></script>
-      <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/js/bootstrap.min.js" integrity="sha384-JjSmVgyd0p3pXB1rRibZUAYoIIy6OrQ6VrjIEaFf/nJGzIxFDsf4x0xIM+B07jRM" crossorigin="anonymous"></script>
-       
-    </body>
+      <!-- Histórico da sessão (somente em memória) -->
+      <div class="lg:col-span-5 rounded-2xl bg-storm-900/90 border border-slate-800 p-5 sm:p-6 flex flex-col">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+            <i data-lucide="history" class="w-4 h-4 text-amber-300"></i>
+            Senhas recentes
+          </h2>
+          <button id="clearHistoryBtn" type="button" class="text-xs font-semibold text-slate-400 hover:text-rose-400 transition-colors">
+            Limpar
+          </button>
+        </div>
+        <p class="text-[11px] text-slate-400 mb-3">
+          Armazenadas apenas na memória desta aba (apagadas ao fechar).
+        </p>
+        <div id="historyList" class="space-y-2 flex-1 overflow-y-auto max-h-72 pr-0.5">
+          <div class="text-xs text-slate-500 text-center py-8">Suas senhas geradas aparecerão aqui.</div>
+        </div>
+      </div>
+    </section>
 
+    <!-- Nota técnica / rodapé -->
+    <footer class="pt-4 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
+      <div class="flex items-center gap-2">
+        <i data-lucide="dices" class="w-4 h-4 text-sky-400"></i>
+        <span><em>"The randomness doesn't play dice"</em> · Graciliano Louredo</span>
+      </div>
+      <div class="flex items-center gap-4">
+        <a href="https://grloux.github.io/portfolio/" target="_blank" rel="noopener noreferrer" class="hover:text-sky-300 transition-colors">Portfólio</a>
+        <a href="https://github.com/GrlouX/TrueRandPassGenerator" target="_blank" rel="noopener noreferrer" class="hover:text-sky-300 transition-colors">Código-fonte</a>
+        <a href="https://www.random.org/" target="_blank" rel="noopener noreferrer" class="hover:text-sky-300 transition-colors">Random.org</a>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-sky-400 text-storm-950 text-xs font-bold shadow-xl"></div>
+
+  <script>
+    const CHARSETS = {
+      lower: 'abcdefghijklmnopqrstuvwxyz',
+      upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+      digits: '0123456789',
+      symbols: '!@#$%^&*()-_=+[]{}|;:,.<>?/~'
+    };
+
+    const AMBIGUOUS_REGEX = /[0Oo1lI|]/g;
+
+    const state = {
+      length: 16,
+      lower: true,
+      upper: true,
+      digits: true,
+      symbols: true,
+      guarantee: true,
+      noAmbiguous: false,
+      hidden: false,
+      soundOn: false,
+      currentPassword: '',
+      history: [],
+      randomOrgPool: [],
+      usingRandomOrg: false,
+      isFetching: false,
+      lastSource: 'init'
+    };
+
+    let audioCtx = null;
+
+    function playThunderSynth() {
+      if (!state.soundOn) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const duration = 0.55;
+        const bufferSize = Math.floor(audioCtx.sampleRate * duration);
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          const decay = Math.pow(1 - i / bufferSize, 2.2);
+          data[i] = (Math.random() * 2 - 1) * decay;
+        }
+
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(650, audioCtx.currentTime);
+        filter.frequency.exponentialRampToValueAtTime(90, audioCtx.currentTime + duration);
+
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.28, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        noise.start();
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function copyText(text, label) {
+      if (!text) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast(label || 'Senha copiada!'))
+          .catch(() => fallbackCopy(text, label));
+      } else {
+        fallbackCopy(text, label);
+      }
+    }
+
+    function fallbackCopy(text, label) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(label || 'Senha copiada!');
+      } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function getActiveSets() {
+      const sets = [];
+      const clean = (str) => state.noAmbiguous ? str.replace(AMBIGUOUS_REGEX, '') : str;
+      if (state.lower)   sets.push(clean(CHARSETS.lower));
+      if (state.upper)   sets.push(clean(CHARSETS.upper));
+      if (state.digits)  sets.push(clean(CHARSETS.digits));
+      if (state.symbols) sets.push(clean(CHARSETS.symbols));
+      return sets.filter(s => s.length > 0);
+    }
+
+    async function fetchRandomOrgPool(count = 240) {
+      if (state.isFetching) return false;
+      state.isFetching = true;
+      updateSourceBadge('loading');
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      const url = `https://www.random.org/integers/?num=${count}&min=0&max=255&col=1&base=10&format=plain&rnd=new`;
+
+      try {
+        const resp = await fetch(url, { signal: controller.signal });
+        clearTimeout(timeoutId);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const text = await resp.text();
+        const nums = text
+          .trim()
+          .split(/\s+/)
+          .map(n => parseInt(n, 10))
+          .filter(n => Number.isInteger(n) && n >= 0 && n <= 255);
+
+        if (nums.length < 32) throw new Error('Pool insuficiente');
+        state.randomOrgPool.push(...nums);
+        state.usingRandomOrg = true;
+        state.lastSource = 'randomorg';
+        state.isFetching = false;
+        updateSourceBadge('randomorg');
+        return true;
+      } catch (err) {
+        clearTimeout(timeoutId);
+        state.usingRandomOrg = false;
+        state.lastSource = 'crypto';
+        state.isFetching = false;
+        updateSourceBadge('crypto');
+        return false;
+      }
+    }
+
+    function nextCryptoByte() {
+      const arr = new Uint8Array(1);
+      window.crypto.getRandomValues(arr);
+      return arr[0];
+    }
+
+    function nextRandomIndex(maxExclusive) {
+      const limit = Math.floor(256 / maxExclusive) * maxExclusive;
+      while (true) {
+        let byte;
+        if (state.randomOrgPool.length > 0) {
+          byte = state.randomOrgPool.pop();
+        } else {
+          state.lastSource = 'crypto';
+          byte = nextCryptoByte();
+        }
+        if (byte < limit) return byte % maxExclusive;
+      }
+    }
+
+    function buildSinglePassword() {
+      const sets = getActiveSets();
+      if (sets.length === 0) return '';
+      const combined = sets.join('');
+      const chars = [];
+
+      const usedRandomOrgStart = state.randomOrgPool.length >= state.length;
+      state.lastSource = usedRandomOrgStart ? 'randomorg' : 'crypto';
+
+      if (state.guarantee && state.length >= sets.length) {
+        for (const set of sets) {
+          chars.push(set[nextRandomIndex(set.length)]);
+        }
+      }
+
+      while (chars.length < state.length) {
+        chars.push(combined[nextRandomIndex(combined.length)]);
+      }
+
+      // Embaralhamento Fisher-Yates sem viés
+      for (let i = chars.length - 1; i > 0; i--) {
+        const j = nextRandomIndex(i + 1);
+        const tmp = chars[i];
+        chars[i] = chars[j];
+        chars[j] = tmp;
+      }
+
+      return chars.join('');
+    }
+
+    function calculateEntropy() {
+      const sets = getActiveSets();
+      const poolSize = sets.join('').length;
+      if (poolSize <= 1) return 0;
+      return Math.round(state.length * Math.log2(poolSize));
+    }
+
+    function renderStrength() {
+      const bits = calculateEntropy();
+      const bar = document.getElementById('strengthBar');
+      const text = document.getElementById('strengthText');
+      const bitsEl = document.getElementById('entropyBits');
+
+      bitsEl.textContent = `${bits} bits de entropia`;
+
+      let pct = Math.min(100, Math.round((bits / 128) * 100));
+      let label = 'Fraca';
+      let colorClass = 'bg-rose-500';
+      let textClass = 'text-rose-400';
+
+      if (bits >= 100) {
+        label = 'Altíssima (Inquebrável)';
+        colorClass = 'bg-emerald-400';
+        textClass = 'text-emerald-300';
+      } else if (bits >= 75) {
+        label = 'Muito Forte';
+        colorClass = 'bg-sky-400';
+        textClass = 'text-sky-300';
+      } else if (bits >= 55) {
+        label = 'Forte';
+        colorClass = 'bg-amber-300';
+        textClass = 'text-amber-300';
+      } else if (bits >= 36) {
+        label = 'Moderada';
+        colorClass = 'bg-orange-400';
+        textClass = 'text-orange-300';
+      }
+
+      bar.style.width = `${Math.max(8, pct)}%`;
+      bar.className = `h-full rounded-full transition-all duration-300 ${colorClass}`;
+      text.textContent = label;
+      text.className = `font-bold ${textClass}`;
+    }
+
+    function updateSourceBadge(mode) {
+      const badge = document.getElementById('entropySourceBadge');
+      if (mode === 'loading') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800 text-sky-300 font-medium border border-sky-500/30';
+        badge.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>Buscando ruído atmosférico no Random.org...</span>';
+      } else if (mode === 'randomorg' && state.randomOrgPool.length > 0) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-300 font-medium border border-emerald-400/30';
+        badge.innerHTML = `<i data-lucide="zap" class="w-3.5 h-3.5 text-amber-300"></i><span>Random.org ativo · ${state.randomOrgPool.length} bytes em buffer</span>`;
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-200 font-medium border border-amber-400/30';
+        badge.innerHTML = '<i data-lucide="shield-check" class="w-3.5 h-3.5 text-amber-300"></i><span>Web Crypto API (fallback local seguro)</span>';
+      }
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    // Renderização segura via DOM (sem innerHTML na senha — zero risco XSS com < > &)
+    function renderPasswordDisplay() {
+      const display = document.getElementById('passwordDisplay');
+      display.textContent = '';
+
+      if (!state.currentPassword) {
+        const span = document.createElement('span');
+        span.className = 'text-slate-500 text-sm font-sans font-normal';
+        span.textContent = 'A senha será gerada aqui';
+        display.appendChild(span);
+        return;
+      }
+
+      if (state.hidden) {
+        const mask = document.createElement('span');
+        mask.className = 'text-slate-400 tracking-widest';
+        mask.textContent = '•'.repeat(state.currentPassword.length);
+        display.appendChild(mask);
+        return;
+      }
+
+      for (const ch of state.currentPassword) {
+        const span = document.createElement('span');
+        if (/[0-9]/.test(ch)) {
+          span.className = 'text-sky-400';
+        } else if (/[A-Za-z]/.test(ch)) {
+          span.className = 'text-white';
+        } else {
+          span.className = 'text-amber-300';
+        }
+        span.textContent = ch;
+        display.appendChild(span);
+      }
+    }
+
+    function pushHistory(pw) {
+      if (!pw) return;
+      state.history.unshift({
+        pw,
+        bits: calculateEntropy(),
+        source: state.lastSource === 'randomorg' ? 'Random.org' : 'Web Crypto'
+      });
+      if (state.history.length > 8) state.history.pop();
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const container = document.getElementById('historyList');
+      container.textContent = '';
+
+      if (state.history.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'text-xs text-slate-500 text-center py-8';
+        empty.textContent = 'Suas senhas geradas aparecerão aqui.';
+        container.appendChild(empty);
+        return;
+      }
+
+      state.history.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'p-2.5 rounded-xl bg-storm-950/90 border border-slate-800 flex items-center justify-between gap-2';
+
+        const left = document.createElement('div');
+        left.className = 'min-w-0 flex-1';
+
+        const code = document.createElement('div');
+        code.className = 'font-mono text-xs text-slate-200 truncate';
+        code.textContent = state.hidden ? '•'.repeat(Math.min(item.pw.length, 16)) : item.pw;
+
+        const meta = document.createElement('div');
+        meta.className = 'text-[10px] text-slate-500 mt-0.5';
+        meta.textContent = `${item.pw.length} chars · ${item.bits} bits · ${item.source}`;
+
+        left.appendChild(code);
+        left.appendChild(meta);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'shrink-0 px-2.5 py-1.5 rounded-lg bg-storm-800 hover:bg-sky-500 hover:text-storm-950 text-slate-300 text-[11px] font-semibold transition-colors';
+        btn.textContent = 'Copiar';
+        btn.addEventListener('click', () => copyText(item.pw, `Senha #${idx + 1} copiada!`));
+
+        row.appendChild(left);
+        row.appendChild(btn);
+        container.appendChild(row);
+      });
+    }
+
+    function triggerBoltEffect() {
+      const card = document.getElementById('passwordCard');
+      card.classList.remove('flash-bolt');
+      void card.offsetWidth;
+      card.classList.add('flash-bolt');
+    }
+
+    async function generatePasswords(count = 1, animate = true) {
+      const genBtn = document.getElementById('generateBtn');
+      const batchBtn = document.getElementById('batchBtn');
+      genBtn.disabled = true;
+      batchBtn.disabled = true;
+
+      // Recarrega o pool do Random.org apenas quando estiver baixo
+      if (state.usingRandomOrg && state.randomOrgPool.length < state.length * count + 16) {
+        await fetchRandomOrgPool(240);
+      }
+
+      let lastPw = '';
+      for (let i = 0; i < count; i++) {
+        lastPw = buildSinglePassword();
+        pushHistory(lastPw);
+      }
+
+      state.currentPassword = lastPw;
+      renderPasswordDisplay();
+      renderStrength();
+      updateSourceBadge(state.randomOrgPool.length > 0 ? 'randomorg' : 'crypto');
+
+      if (animate) {
+        triggerBoltEffect();
+        playThunderSynth();
+      }
+
+      genBtn.disabled = false;
+      batchBtn.disabled = false;
+    }
+
+    function updatePresetStyles() {
+      document.querySelectorAll('.len-preset').forEach(btn => {
+        const val = parseInt(btn.getAttribute('data-len'), 10);
+        if (val === state.length) {
+          btn.className = 'len-preset px-2.5 py-1 rounded-md text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/40 transition-colors';
+        } else {
+          btn.className = 'len-preset px-2.5 py-1 rounded-md text-xs font-semibold bg-storm-800 hover:bg-slate-700 text-slate-300 border border-slate-700/80 transition-colors';
+        }
+      });
+    }
+
+    // Event Listeners
+    document.getElementById('lengthSlider').addEventListener('input', (e) => {
+      state.length = parseInt(e.target.value, 10);
+      document.getElementById('lengthValue').textContent = state.length;
+      updatePresetStyles();
+      generatePasswords(1, false);
+    });
+
+    document.querySelectorAll('.len-preset').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.length = parseInt(btn.getAttribute('data-len'), 10);
+        document.getElementById('lengthSlider').value = state.length;
+        document.getElementById('lengthValue').textContent = state.length;
+        updatePresetStyles();
+        generatePasswords(1, false);
+      });
+    });
+
+    function bindCharsetCheckbox(id, key) {
+      const el = document.getElementById(id);
+      el.addEventListener('change', () => {
+        const checkedCount = [
+          document.getElementById('optLower').checked,
+          document.getElementById('optUpper').checked,
+          document.getElementById('optDigits').checked,
+          document.getElementById('optSymbols').checked
+        ].filter(Boolean).length;
+
+        if (checkedCount === 0) {
+          el.checked = true;
+          showToast('Mantenha ao menos 1 tipo de caractere ativo.');
+          return;
+        }
+        state[key] = el.checked;
+        generatePasswords(1, false);
+      });
+    }
+
+    bindCharsetCheckbox('optLower', 'lower');
+    bindCharsetCheckbox('optUpper', 'upper');
+    bindCharsetCheckbox('optDigits', 'digits');
+    bindCharsetCheckbox('optSymbols', 'symbols');
+
+    document.getElementById('optGuarantee').addEventListener('change', (e) => {
+      state.guarantee = e.target.checked;
+      generatePasswords(1, false);
+    });
+
+    document.getElementById('optNoAmbiguous').addEventListener('change', (e) => {
+      state.noAmbiguous = e.target.checked;
+      generatePasswords(1, false);
+    });
+
+    document.getElementById('generateBtn').addEventListener('click', () => generatePasswords(1, true));
+    document.getElementById('batchBtn').addEventListener('click', () => {
+      generatePasswords(5, true);
+      showToast('5 senhas adicionadas em "Senhas recentes"!');
+    });
+
+    document.getElementById('copyBtn').addEventListener('click', () => {
+      copyText(state.currentPassword, 'Senha copiada com segurança!');
+    });
+
+    document.getElementById('passwordDisplay').addEventListener('click', () => {
+      copyText(state.currentPassword, 'Senha copiada com segurança!');
+    });
+
+    document.getElementById('toggleVisibilityBtn').addEventListener('click', () => {
+      state.hidden = !state.hidden;
+      const icon = document.getElementById('eyeIcon');
+      icon.setAttribute('data-lucide', state.hidden ? 'eye' : 'eye-off');
+      renderPasswordDisplay();
+      renderHistory();
+      if (window.lucide) window.lucide.createIcons();
+    });
+
+    document.getElementById('soundToggle').addEventListener('click', () => {
+      state.soundOn = !state.soundOn;
+      document.getElementById('soundIcon').setAttribute('data-lucide', state.soundOn ? 'volume-2' : 'volume-x');
+      document.getElementById('soundLabel').textContent = state.soundOn ? 'Som: On' : 'Som: Off';
+      if (state.soundOn) playThunderSynth();
+      if (window.lucide) window.lucide.createIcons();
+    });
+
+    document.getElementById('refillPoolBtn').addEventListener('click', async () => {
+      const ok = await fetchRandomOrgPool(240);
+      showToast(ok ? 'Buffer do Random.org recarregado!' : 'Random.org indisponível; usando Web Crypto API.');
+    });
+
+    document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+      state.history = [];
+      renderHistory();
+      showToast('Histórico da sessão limpo.');
+    });
+
+    // Inicialização
+    (async function init() {
+      if (window.lucide) window.lucide.createIcons();
+      await fetchRandomOrgPool(240);
+      await generatePasswords(1, false);
+    })();
+  </script>
+</body>
 </html>
