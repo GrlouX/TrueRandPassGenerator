@@ -6,8 +6,4 @@ A aleatoriedade esperada é possível, desde que tais senhas sejam obtidas dos c
 
 Para o propósito de segurança desejado na geração de senhas, é uma alternativa interessante, cuja desvantagem não pesa tanto quanto em simulações computacionais, por exemplo. 
 O código desenvolvido realiza requisições via AJAX no referido site, as quais devem observar as [regras para clientes automatizados](https://www.random.org/clients/).
-A interface visual é interativa e autoexplicativa para escolha dos parâmetros da senha, a qual por padrão sempre poderá conter números, além dos tipos de caracteres selecionados
-pelo usuário.
-
-![Randompass](https://user-images.githubusercontent.com/90117229/137609272-c547ab4f-920c-44fe-9f6c-38be32517682.gif)
-
+A interface visual é interativa e autoexplicativa para escolha dos parâmetros da senha, a qual poderá conter números, entre outros tipos de caracteres selecionados pelo usuário.
